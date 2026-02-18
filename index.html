@@ -1,0 +1,1752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>FIRE/CACHE — Inventory</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+:root{
+  --bg:#0d1117;--surface:#161b22;--surface2:#1c2128;--border:#30363d;
+  --accent:#f0a500;--text:#e6edf3;--muted:#8b949e;
+  --green:#3fb950;--red:#f85149;--yellow:#d29922;--blue:#58a6ff;
+  --mono:'IBM Plex Mono',monospace;--sans:'IBM Plex Sans',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;min-height:100vh;}
+
+/* ── HEADER ── */
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:0 20px;height:56px;
+  display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:100;}
+.logo{font-family:var(--mono);font-weight:600;font-size:15px;color:var(--accent);
+  letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;}
+.logo span{color:var(--muted);}
+header nav{display:flex;gap:4px;margin-left:4px;}
+header nav button{background:none;border:none;color:var(--muted);font-family:var(--sans);
+  font-size:13px;padding:6px 12px;border-radius:6px;cursor:pointer;transition:all .15s;}
+header nav button:hover{background:var(--border);color:var(--text);}
+header nav button.active{background:var(--accent);color:#000;font-weight:600;}
+.spacer{flex:1;}
+.search-wrap{position:relative;}
+.search-wrap input{background:var(--bg);border:1px solid var(--border);border-radius:6px;
+  color:var(--text);font-family:var(--mono);font-size:12px;padding:6px 10px 6px 30px;
+  width:200px;outline:none;transition:border-color .15s;}
+.search-wrap input:focus{border-color:var(--accent);}
+.search-icon{position:absolute;left:9px;top:50%;transform:translateY(-50%);
+  color:var(--muted);font-size:13px;pointer-events:none;}
+
+/* ── BUTTONS ── */
+.btn{display:inline-flex;align-items:center;gap:5px;background:var(--accent);color:#000;
+  border:none;border-radius:6px;font-family:var(--sans);font-size:13px;font-weight:600;
+  padding:7px 13px;cursor:pointer;transition:opacity .15s;white-space:nowrap;}
+.btn:hover{opacity:.85;}
+.btn.ghost{background:var(--surface);color:var(--text);border:1px solid var(--border);}
+.btn.ghost:hover{border-color:var(--accent);color:var(--accent);}
+.btn.danger{background:var(--red);color:#fff;}
+.btn.sm{padding:3px 8px;font-size:11px;}
+.btn.info{background:var(--blue);color:#000;}
+
+/* ── LAYOUT ── */
+.layout{display:flex;height:calc(100vh - 56px);}
+
+/* ── SIDEBAR ── */
+aside{width:220px;min-width:220px;background:var(--surface);border-right:1px solid var(--border);
+  padding:12px 10px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;}
+.sec-label{font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase;
+  letter-spacing:.08em;padding:10px 8px 4px;display:flex;align-items:center;justify-content:space-between;}
+.sec-action{font-size:10px;cursor:pointer;color:var(--accent);background:none;border:none;
+  font-family:var(--mono);padding:0;opacity:.8;transition:opacity .15s;}
+.sec-action:hover{opacity:1;}
+.sb-btn{background:none;border:none;color:var(--muted);font-family:var(--sans);font-size:12px;
+  text-align:left;padding:6px 8px;border-radius:5px;cursor:pointer;
+  display:flex;align-items:center;gap:6px;transition:all .15s;width:100%;min-width:0;}
+.sb-btn:hover{background:var(--border);color:var(--text);}
+.sb-btn.active{background:rgba(240,165,0,.15);color:var(--accent);font-weight:500;}
+.sb-label{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
+.badge{margin-left:auto;background:var(--border);color:var(--muted);font-family:var(--mono);
+  font-size:10px;padding:1px 5px;border-radius:10px;flex-shrink:0;}
+.sb-btn.active .badge{background:var(--accent);color:#000;}
+.cat-row{display:flex;align-items:center;width:100%;gap:2px;}
+.cat-row:hover .cat-acts{display:flex;}
+.cat-acts{display:none;gap:1px;flex-shrink:0;}
+.cat-ic{background:none;border:none;cursor:pointer;padding:3px 4px;border-radius:3px;
+  font-size:10px;color:var(--muted);transition:all .15s;line-height:1;}
+.cat-ic.e:hover{color:var(--accent);}
+.cat-ic.d:hover{color:var(--red);}
+.divider{height:1px;background:var(--border);margin:6px 0;}
+
+/* ── MAIN ── */
+main{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:18px;}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;
+  padding:14px;position:relative;overflow:hidden;}
+.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
+.stat-card.c-total::before{background:var(--blue);}
+.stat-card.c-avail::before{background:var(--green);}
+.stat-card.c-inuse::before{background:var(--yellow);}
+.stat-card.c-low::before{background:var(--red);}
+.stat-label{font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase;
+  letter-spacing:.06em;margin-bottom:6px;}
+.stat-value{font-family:var(--mono);font-size:26px;font-weight:600;color:var(--text);line-height:1;}
+
+/* ── TABLE ── */
+.table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden;}
+.table-toolbar{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border);}
+.table-toolbar h2{font-family:var(--mono);font-size:13px;color:var(--text);font-weight:600;flex:1;}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+thead th{background:var(--bg);padding:7px 10px;text-align:left;font-family:var(--mono);
+  font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;
+  border-bottom:1px solid var(--border);white-space:nowrap;}
+tbody tr{border-bottom:1px solid var(--border);transition:background .1s;cursor:pointer;}
+tbody tr:last-child{border-bottom:none;}
+tbody tr:hover{background:rgba(255,255,255,.03);}
+tbody td{padding:8px 10px;color:var(--text);vertical-align:middle;
+  max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.mono{font-family:var(--mono);font-size:12px;}
+
+/* ── PILLS ── */
+.pill{display:inline-block;padding:2px 7px;border-radius:20px;font-size:11px;font-weight:500;font-family:var(--mono);}
+.pill.available{background:rgba(63,185,80,.15);color:var(--green);}
+.pill.in-use{background:rgba(210,153,34,.15);color:var(--yellow);}
+.pill.checked-out{background:rgba(88,166,255,.15);color:var(--blue);}
+.pill.damaged{background:rgba(248,81,73,.15);color:var(--red);}
+.pill.retired{background:rgba(139,148,158,.15);color:var(--muted);}
+.pill.lost{background:rgba(248,81,73,.25);color:var(--red);}
+.pill.new{background:rgba(63,185,80,.15);color:var(--green);}
+.pill.good{background:rgba(88,166,255,.12);color:var(--blue);}
+.pill.fair{background:rgba(210,153,34,.15);color:var(--yellow);}
+.pill.poor{background:rgba(248,81,73,.15);color:var(--red);}
+.low-warn{color:var(--red);font-weight:600;}
+
+/* ── MODALS ── */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);
+  z-index:200;align-items:center;justify-content:center;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:12px;
+  width:610px;max-width:96vw;max-height:92vh;overflow-y:auto;padding:22px;
+  position:relative;display:flex;flex-direction:column;gap:16px;}
+.modal h3{font-family:var(--mono);font-size:13px;color:var(--accent);text-transform:uppercase;letter-spacing:.05em;}
+.close-btn{position:absolute;top:14px;right:14px;background:var(--border);border:none;
+  color:var(--muted);width:26px;height:26px;border-radius:5px;cursor:pointer;
+  font-size:14px;display:flex;align-items:center;justify-content:center;transition:all .15s;}
+.close-btn:hover{background:var(--red);color:#fff;}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.fg{display:flex;flex-direction:column;gap:4px;}
+.fg.full{grid-column:1/-1;}
+.fg label{font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;}
+.fg input,.fg select,.fg textarea{background:var(--bg);border:1px solid var(--border);border-radius:5px;
+  color:var(--text);font-family:var(--sans);font-size:13px;padding:7px 9px;outline:none;
+  width:100%;transition:border-color .15s;}
+.fg input:focus,.fg select:focus,.fg textarea:focus{border-color:var(--accent);}
+.fg select option{background:var(--surface);}
+.fg textarea{resize:vertical;min-height:54px;}
+.modal-footer{display:flex;justify-content:flex-end;gap:8px;padding-top:6px;border-top:1px solid var(--border);}
+
+/* ── QR MODAL ── */
+.qr-container{display:flex;flex-direction:column;align-items:center;gap:14px;padding:6px 0;}
+.qr-box{background:#fff;padding:14px;border-radius:8px;min-width:208px;min-height:208px;
+  display:flex;align-items:center;justify-content:center;}
+.qr-info{font-family:var(--mono);font-size:12px;color:var(--muted);text-align:center;line-height:1.7;}
+.qr-info strong{color:var(--text);font-size:14px;display:block;margin-bottom:2px;}
+.qr-url-note{font-size:11px;color:var(--muted);text-align:center;font-family:var(--mono);
+  padding:8px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;line-height:1.6;}
+.qr-url-note a{color:var(--accent);text-decoration:none;}
+.qr-url-note a:hover{text-decoration:underline;}
+
+/* ── CATEGORY MANAGER ── */
+.cat-list-modal{display:flex;flex-direction:column;gap:4px;max-height:360px;overflow-y:auto;
+  padding-right:4px;}
+.cat-item-modal{display:grid;grid-template-columns:48px 1fr auto auto auto;
+  align-items:center;gap:8px;padding:8px 10px;
+  background:var(--surface2);border:1px solid var(--border);border-radius:6px;}
+.cat-id-badge{font-family:var(--mono);font-size:10px;color:var(--muted);
+  background:var(--border);padding:2px 6px;border-radius:4px;text-align:center;}
+.cat-name-text{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cat-cnt{font-family:var(--mono);font-size:11px;color:var(--muted);white-space:nowrap;}
+.cat-add-row{display:flex;gap:8px;margin-top:2px;}
+.cat-add-row input{flex:1;background:var(--bg);border:1px solid var(--border);border-radius:5px;
+  color:var(--text);font-family:var(--sans);font-size:13px;padding:7px 9px;outline:none;
+  transition:border-color .15s;}
+.cat-add-row input:focus{border-color:var(--accent);}
+
+/* ── AUDIT ── */
+.audit-entry{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:12px;}
+.audit-entry:last-child{border-bottom:none;}
+.audit-time{font-family:var(--mono);color:var(--muted);white-space:nowrap;min-width:140px;}
+.audit-body{flex:1;}
+.af{color:var(--accent);font-weight:600;}
+.ao{color:var(--red);text-decoration:line-through;}
+.an{color:var(--green);}
+.aa{font-family:var(--mono);color:var(--blue);}
+
+/* ── TOAST ── */
+#toast{position:fixed;bottom:22px;right:22px;background:var(--surface);
+  border:1px solid var(--green);border-radius:7px;padding:10px 16px;
+  color:var(--green);font-family:var(--mono);font-size:12px;z-index:9999;
+  transform:translateY(16px);opacity:0;transition:all .22s;pointer-events:none;}
+#toast.show{transform:translateY(0);opacity:1;}
+#toast.err{border-color:var(--red);color:var(--red);}
+
+/* ── VIEWS ── */
+.view{display:none;flex-direction:column;gap:18px;}
+.view.active{display:flex;}
+.empty{padding:40px;text-align:center;color:var(--muted);font-family:var(--mono);font-size:13px;}
+
+/* ── QR HOSTING INFO BOX ── */
+.info-banner{background:rgba(88,166,255,.08);border:1px solid rgba(88,166,255,.3);
+  border-radius:8px;padding:14px 16px;font-size:12px;color:var(--muted);line-height:1.7;}
+.info-banner strong{color:var(--blue);display:block;margin-bottom:4px;font-size:13px;}
+.info-banner code{background:var(--border);padding:1px 5px;border-radius:3px;font-family:var(--mono);}
+
+@media print{
+  header,aside,.table-toolbar .btn,.modal-overlay,#toast{display:none!important;}
+  body{background:#fff;color:#000;}
+  .layout{height:auto;}
+  main{padding:0;}
+  table{font-size:11px;}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🔥 FIRE<span>/</span>CACHE</div>
+  <nav>
+    <button class="active" onclick="switchView('inventory',this)">Inventory</button>
+    <button onclick="switchView('dashboard',this)">Dashboard</button>
+    <button onclick="switchView('audit',this)">Audit Log</button>
+    <button onclick="switchView('qrinfo',this)">QR Setup</button>
+    <button onclick="switchView('githubsetup',this)">☁ GitHub Sync</button>
+  </nav>
+  <div class="spacer"></div>
+  <span id="syncStatus" style="font-family:var(--mono);font-size:11px;color:var(--muted);white-space:nowrap;padding:0 10px">📦 Local only</span>
+  <div class="search-wrap">
+    <span class="search-icon">🔍</span>
+    <input type="text" id="globalSearch" placeholder="Search assets…" oninput="renderTable()">
+  </div>
+  <button class="btn ghost" onclick="exportCSV()">⬇ CSV</button>
+  <button class="btn" onclick="openAddModal()">+ Add Asset</button>
+</header>
+
+<div class="layout">
+  <aside>
+    <div class="sec-label">Status</div>
+    <button class="sb-btn active" data-group="main" onclick="setFilter('status','all',this)">
+      <span class="sb-label">All Assets</span><span class="badge" id="badge-all">0</span>
+    </button>
+    <button class="sb-btn" data-group="main" onclick="setFilter('status','Available',this)">
+      <span class="sb-label">✅ Available</span><span class="badge" id="badge-available">0</span>
+    </button>
+    <button class="sb-btn" data-group="main" onclick="setFilter('status','In Use',this)">
+      <span class="sb-label">🔄 In Use</span><span class="badge" id="badge-inuse">0</span>
+    </button>
+    <button class="sb-btn" data-group="main" onclick="setFilter('status','Checked Out',this)">
+      <span class="sb-label">📤 Checked Out</span><span class="badge" id="badge-checkout">0</span>
+    </button>
+    <button class="sb-btn" data-group="main" onclick="setFilter('status','Damaged',this)">
+      <span class="sb-label">⚠️ Damaged</span><span class="badge" id="badge-damaged">0</span>
+    </button>
+    <button class="sb-btn" data-group="main" onclick="setFilter('status','Retired',this)">
+      <span class="sb-label">🗃 Retired</span><span class="badge" id="badge-retired">0</span>
+    </button>
+    <button class="sb-btn" data-group="main" onclick="setFilter('status','Lost',this)">
+      <span class="sb-label">❓ Lost</span><span class="badge" id="badge-lost">0</span>
+    </button>
+    <div class="divider"></div>
+    <div class="sec-label">
+      Categories
+      <button class="sec-action" onclick="openCatModal()">⚙ Manage</button>
+    </div>
+    <!-- Dynamically rendered — never hardcoded -->
+    <div id="catFilterList"></div>
+    <div class="divider"></div>
+    <div class="sec-label">Alerts</div>
+    <button class="sb-btn" data-group="main" onclick="setFilter('lowstock','yes',this)">
+      <span class="sb-label">🔴 Low Stock</span><span class="badge" id="badge-lowstock">0</span>
+    </button>
+  </aside>
+
+  <main>
+
+    <!-- ── INVENTORY ── -->
+    <div class="view active" id="view-inventory">
+      <div class="stats-grid">
+        <div class="stat-card c-total"><div class="stat-label">Total Assets</div><div class="stat-value" id="stat-total">0</div></div>
+        <div class="stat-card c-avail"><div class="stat-label">Available</div><div class="stat-value" id="stat-available">0</div></div>
+        <div class="stat-card c-inuse"><div class="stat-label">In Use / Out</div><div class="stat-value" id="stat-inuse">0</div></div>
+        <div class="stat-card c-low"><div class="stat-label">Low Stock</div><div class="stat-value" id="stat-lowstock">0</div></div>
+      </div>
+      <div class="table-wrap">
+        <div class="table-toolbar">
+          <h2 id="table-title">All Assets</h2>
+          <button class="btn ghost" onclick="window.print()">🖨 Print</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr>
+              <th>Asset ID</th><th>Category</th><th>Item Name</th><th>Size</th>
+              <th>Qty</th><th>Min</th><th>Location</th><th>Status</th>
+              <th>Condition</th><th>Assigned</th><th>Vehicle</th>
+              <th>Notes</th><th>Updated</th><th>Actions</th>
+            </tr></thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── DASHBOARD ── -->
+    <div class="view" id="view-dashboard">
+      <div class="stats-grid">
+        <div class="stat-card c-total"><div class="stat-label">Total Assets</div><div class="stat-value" id="d-total">0</div></div>
+        <div class="stat-card c-avail"><div class="stat-label">Available</div><div class="stat-value" id="d-available">0</div></div>
+        <div class="stat-card c-inuse"><div class="stat-label">In Use / Out</div><div class="stat-value" id="d-inuse">0</div></div>
+        <div class="stat-card c-low"><div class="stat-label">Low Stock</div><div class="stat-value" id="d-lowstock">0</div></div>
+      </div>
+      <div class="table-wrap">
+        <div class="table-toolbar"><h2>Category Breakdown</h2></div>
+        <div style="overflow-x:auto"><table>
+          <thead><tr><th>ID</th><th>Category</th><th>Total</th><th>Available</th><th>In Use</th><th>Damaged</th><th>Low Stock</th></tr></thead>
+          <tbody id="dashBody"></tbody>
+        </table></div>
+      </div>
+      <div class="table-wrap">
+        <div class="table-toolbar"><h2>🔴 Low Stock Alerts</h2></div>
+        <div style="overflow-x:auto"><table>
+          <thead><tr><th>Asset ID</th><th>Item Name</th><th>Category</th><th>Qty</th><th>Min</th><th>Deficit</th><th>Location</th></tr></thead>
+          <tbody id="lowStockBody"></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <!-- ── AUDIT ── -->
+    <div class="view" id="view-audit">
+      <div class="table-wrap">
+        <div class="table-toolbar">
+          <h2>Audit Log</h2>
+          <button class="btn danger" onclick="clearAudit()">🗑 Clear Log</button>
+        </div>
+        <div style="padding:0 14px" id="auditLog"><div class="empty">No entries yet.</div></div>
+      </div>
+    </div>
+
+    <!-- ── QR HOSTING INFO ── -->
+    <div class="view" id="view-qrinfo">
+      <div class="info-banner">
+        <strong>📡 How QR Codes Work — Offline vs. Hosted</strong>
+        Right now your QR codes encode a <code>JSON</code> payload with the asset data directly. 
+        A scanner reads the data instantly — no internet needed. This is great for offline use 
+        but the QR can't link to a live webpage unless you host this app online.
+      </div>
+
+      <div class="table-wrap">
+        <div class="table-toolbar"><h2>Option 1 — Offline QR (Current, No Setup)</h2></div>
+        <div style="padding:16px;font-size:13px;color:var(--muted);line-height:1.8">
+          Each QR encodes a self-contained JSON record. Any QR scanner app reads it instantly with zero internet. 
+          Best for field use where connectivity is unreliable.<br><br>
+          <strong style="color:var(--text)">Pros:</strong> Zero setup. Works in remote wildland areas. No server dependency.<br>
+          <strong style="color:var(--text)">Cons:</strong> Data is static — doesn't reflect updates made after printing.
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <div class="table-toolbar"><h2>Option 2 — Live QR via GitHub Pages (Free, ~10 min setup)</h2></div>
+        <div style="padding:16px;font-size:13px;color:var(--muted);line-height:1.8">
+          Host this exact HTML file on <strong style="color:var(--text)">GitHub Pages</strong> (free). 
+          QR codes then link to:<br>
+          <code style="background:var(--border);padding:3px 7px;border-radius:4px;color:var(--accent);font-size:12px">
+            https://yourusername.github.io/inventory/?id=TENT-001
+          </code><br><br>
+          Scanning opens the live app filtered to that exact asset. Data updates in real time.<br><br>
+          <strong style="color:var(--text)">Steps:</strong> Create free GitHub account → New repo → Upload this HTML as 
+          <code>index.html</code> → Enable Pages in Settings → Done. 
+          Then paste your GitHub Pages URL in the box below and QR codes will auto-update to link there.
+        </div>
+        <div style="padding:0 16px 16px;display:flex;gap:10px;align-items:center">
+          <input type="text" id="hostingUrl" placeholder="https://yourusername.github.io/inventory"
+            style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:5px;
+            color:var(--text);font-family:var(--mono);font-size:12px;padding:8px 10px;outline:none;"
+            oninput="saveHostingUrl(this.value)"
+            onfocus="this.style.borderColor='var(--accent)'"
+            onblur="this.style.borderColor='var(--border)'">
+          <button class="btn" onclick="testHostingUrl()">Test URL</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <div class="table-toolbar"><h2>Option 3 — Live QR via Supabase (Free, ~15 min setup)</h2></div>
+        <div style="padding:16px;font-size:13px;color:var(--muted);line-height:1.8">
+          For <strong style="color:var(--text)">multi-user real-time updates</strong> — 
+          multiple crew members can update inventory simultaneously and QR codes always reflect 
+          current data. Uses <strong style="color:var(--text)">Supabase</strong> (free tier, no credit card).<br><br>
+          <strong style="color:var(--text)">Steps:</strong> 
+          Create account at supabase.com → New project → Run the SQL below → 
+          Paste your project URL + anon key → Ask for the Supabase-enabled version of this app.<br><br>
+          <strong style="color:var(--text)">SQL to run in Supabase SQL Editor:</strong><br>
+          <code style="display:block;background:var(--bg);border:1px solid var(--border);border-radius:6px;
+          padding:10px;margin-top:8px;font-size:11px;white-space:pre;overflow-x:auto;color:var(--green)">CREATE TABLE inventory (
+  id TEXT PRIMARY KEY,
+  category TEXT NOT NULL,
+  name TEXT NOT NULL,
+  size TEXT DEFAULT 'N/A',
+  qty INTEGER DEFAULT 0,
+  min_stock INTEGER DEFAULT 5,
+  location TEXT DEFAULT 'Warehouse',
+  status TEXT DEFAULT 'Available',
+  condition TEXT DEFAULT 'Good',
+  assigned TEXT DEFAULT '',
+  vehicle TEXT DEFAULT '',
+  notes TEXT DEFAULT '',
+  updated TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE categories (
+  id TEXT PRIMARY KEY,
+  name TEXT UNIQUE NOT NULL,
+  sort_order INTEGER DEFAULT 0
+);
+
+ALTER TABLE inventory ENABLE ROW LEVEL SECURITY;
+ALTER TABLE categories ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "public_read_write" ON inventory FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "public_read_write" ON categories FOR ALL USING (true) WITH CHECK (true);</code>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── GITHUB SYNC SETUP ── -->
+    <div class="view" id="view-githubsetup">
+      <div class="info-banner" style="border-color:rgba(63,185,80,.4);background:rgba(63,185,80,.06)">
+        <strong style="color:var(--green)">☁ GitHub Gist — Free Cloud Sync (Recommended for GitHub Pages hosting)</strong>
+        Store your inventory in a private GitHub Gist. Every device that opens your app will load the same live data.
+        QR codes scanned from any phone will see the current inventory — not a stale snapshot.
+      </div>
+
+      <div class="table-wrap">
+        <div class="table-toolbar"><h2>Step 1 — Create a GitHub Personal Access Token</h2></div>
+        <div style="padding:16px;font-size:13px;color:var(--muted);line-height:2">
+          1. Go to <a href="https://github.com/settings/tokens/new" target="_blank" style="color:var(--accent)">github.com/settings/tokens/new</a><br>
+          2. Give it a name like <code style="background:var(--border);padding:1px 5px;border-radius:3px">FIRECACHE</code><br>
+          3. Set expiration to <strong style="color:var(--text)">No expiration</strong> (or 1 year)<br>
+          4. Under <strong style="color:var(--text)">Scopes</strong>, check only <code style="background:var(--border);padding:1px 5px;border-radius:3px">gist</code><br>
+          5. Click <strong style="color:var(--text)">Generate token</strong> and copy it — you won't see it again!
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <div class="table-toolbar"><h2>Step 2 — Create a Gist to store your data</h2></div>
+        <div style="padding:16px;font-size:13px;color:var(--muted);line-height:2">
+          1. Go to <a href="https://gist.github.com/new" target="_blank" style="color:var(--accent)">gist.github.com/new</a><br>
+          2. Filename: <code style="background:var(--border);padding:1px 5px;border-radius:3px">firecache_inventory.json</code><br>
+          3. Content: just type <code style="background:var(--border);padding:1px 5px;border-radius:3px">{}</code><br>
+          4. Click <strong style="color:var(--text)">Create secret gist</strong><br>
+          5. Copy the Gist ID from the URL: <code style="background:var(--border);padding:1px 5px;border-radius:3px">gist.github.com/<em>yourusername</em>/<strong>THIS_PART</strong></code>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <div class="table-toolbar"><h2>Step 3 — Connect</h2></div>
+        <div style="padding:16px;display:flex;flex-direction:column;gap:12px">
+          <div class="fg">
+            <label>GitHub Personal Access Token (gist scope)</label>
+            <input type="password" id="ghToken" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
+              style="background:var(--bg);border:1px solid var(--border);border-radius:5px;
+              color:var(--text);font-family:var(--mono);font-size:12px;padding:8px 10px;outline:none;width:100%"
+              onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'">
+          </div>
+          <div class="fg">
+            <label>Gist ID</label>
+            <input type="text" id="ghGistId" placeholder="e.g. a1b2c3d4e5f6..."
+              style="background:var(--bg);border:1px solid var(--border);border-radius:5px;
+              color:var(--text);font-family:var(--mono);font-size:12px;padding:8px 10px;outline:none;width:100%"
+              onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'">
+          </div>
+          <div style="display:flex;gap:10px;align-items:center">
+            <button class="btn" onclick="connectGist()">☁ Connect & Sync</button>
+            <button class="btn ghost" onclick="pullFromGist().then(()=>{renderTable();renderCatFilterList();})">⬇ Pull Latest</button>
+            <button class="btn ghost" onclick="pushToGist()">⬆ Push Now</button>
+            <button class="btn danger" onclick="disconnectGist()" style="margin-left:auto">Disconnect</button>
+          </div>
+          <div id="ghStatus" style="font-family:var(--mono);font-size:12px;color:var(--muted);min-height:18px"></div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <div class="table-toolbar"><h2>How it works after setup</h2></div>
+        <div style="padding:16px;font-size:13px;color:var(--muted);line-height:2">
+          • Every save automatically pushes to your Gist (1.5s debounce)<br>
+          • On page load, the app pulls the latest data from Gist<br>
+          • QR codes link to <code style="background:var(--border);padding:1px 5px;border-radius:3px">yoursite.com/?id=TENT-001</code> — scanning opens the live record<br>
+          • Data also stays in localStorage as offline backup<br>
+          • The token is stored only in <em>your browser's</em> localStorage — never sent anywhere except GitHub's API<br>
+          • ⚠️ Don't share your token with others. Each crew member can use their own token pointed at the same Gist.
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ════════════════════════════════════════════════
+     ASSET MODAL
+════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="assetModal">
+  <div class="modal">
+    <button class="close-btn" onclick="closeModal('assetModal')">✕</button>
+    <h3 id="modalTitle">Add Asset</h3>
+    <div class="form-grid">
+      <!-- Category first so smart ID suggestion fires on category change -->
+      <div class="fg">
+        <label>Category *</label>
+        <select id="f-category"></select>
+      </div>
+      <div class="fg">
+        <label>Asset ID * <span style="color:var(--muted);font-size:9px;font-weight:400;letter-spacing:0;text-transform:none">(editable in edit mode)</span></label>
+        <input type="text" id="f-id" placeholder="Pick a category first…"
+               oninput="_onIdInput()" autocomplete="off" spellcheck="false"
+               style="font-family:var(--mono);text-transform:uppercase">
+        <span id="f-id-hint" style="font-size:10px;color:var(--accent);font-family:var(--mono);
+              margin-top:3px;min-height:14px;display:block;line-height:1.3"></span>
+      </div>
+      <div class="fg">
+        <label>Item Name *</label>
+        <input type="text" id="f-name" placeholder="e.g. 4 Person Tent">
+      </div>
+      <div class="fg"><label>Size</label>
+        <select id="f-size">
+          <option>N/A</option><option>XS</option><option>S</option><option>M</option>
+          <option>L</option><option>XL</option><option>2X</option><option>3X</option>
+        </select>
+      </div>
+      <div class="fg"><label>Quantity</label>
+        <input type="number" id="f-qty" value="1" min="0"></div>
+      <div class="fg"><label>Min Stock</label>
+        <input type="number" id="f-min" value="5" min="0"></div>
+      <div class="fg"><label>Location</label>
+        <input type="text" id="f-location" placeholder="e.g. Warehouse"></div>
+      <div class="fg"><label>Status</label>
+        <select id="f-status">
+          <option>Available</option><option>In Use</option><option>Checked Out</option>
+          <option>Damaged</option><option>Retired</option><option>Lost</option>
+        </select>
+      </div>
+      <div class="fg"><label>Condition</label>
+        <select id="f-condition">
+          <option>New</option><option>Good</option><option>Fair</option><option>Poor</option>
+        </select>
+      </div>
+      <div class="fg"><label>Assigned To</label>
+        <input type="text" id="f-assigned" placeholder="Name or crew"></div>
+      <div class="fg"><label>Vehicle / UTV</label>
+        <input type="text" id="f-vehicle" placeholder="Unit number"></div>
+      <div class="fg full"><label>Notes</label>
+        <textarea id="f-notes" placeholder="Any notes…"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn ghost" onclick="closeModal('assetModal')">Cancel</button>
+      <button class="btn" onclick="saveAsset()">Save Asset</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════
+     CATEGORY MANAGER MODAL
+     Categories now stored as {id, name} objects with
+     stable UUIDs — rename can never corrupt the lookup.
+════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="catModal">
+  <div class="modal" style="max-width:500px">
+    <button class="close-btn" onclick="closeModal('catModal')">✕</button>
+    <h3>Manage Categories</h3>
+    <p style="font-size:12px;color:var(--muted);margin-top:-6px">
+      Each category has a stable ID. Renaming cascades to all assets automatically.
+      Delete is blocked if assets reference that category — reassign them first.
+    </p>
+    <div class="cat-list-modal" id="catList"></div>
+    <div class="cat-add-row">
+      <input type="text" id="newCatInput" placeholder="New category name…"
+             onkeydown="if(event.key==='Enter')addCategory()">
+      <button class="btn" onclick="addCategory()">+ Add</button>
+    </div>
+    <div class="modal-footer">
+      <button class="btn ghost" onclick="closeModal('catModal')">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════
+     RENAME MODAL
+     FIX: Duplicate check now correctly excludes oldName
+     so renaming a category to a variation of itself works.
+════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="renameModal">
+  <div class="modal" style="max-width:380px">
+    <button class="close-btn" onclick="closeModal('renameModal')">✕</button>
+    <h3>Rename Category</h3>
+    <!-- Store category ID (not name) in data attr — rename-safe -->
+    <div class="fg">
+      <label>Category ID</label>
+      <input type="text" id="rename-catid" disabled style="opacity:.4;font-family:var(--mono)">
+    </div>
+    <div class="fg">
+      <label>Current Name</label>
+      <input type="text" id="rename-old" disabled style="opacity:.5">
+    </div>
+    <div class="fg">
+      <label>New Name *</label>
+      <input type="text" id="rename-new" placeholder="Enter new name…"
+             onkeydown="if(event.key==='Enter')confirmRename()">
+    </div>
+    <p style="font-size:12px;color:var(--muted)">All assets in this category will be updated automatically.</p>
+    <div class="modal-footer">
+      <button class="btn ghost" onclick="closeModal('renameModal')">Cancel</button>
+      <button class="btn" onclick="confirmRename()">Rename & Update All</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════
+     QR MODAL
+     Generates QR pointing to hosted URL if configured,
+     otherwise falls back to encoded JSON payload.
+════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="qrModal">
+  <div class="modal" style="max-width:380px;align-items:center">
+    <button class="close-btn" onclick="closeModal('qrModal')">✕</button>
+    <h3>QR Code</h3>
+    <div class="qr-container">
+      <div class="qr-box" id="qrBox"></div>
+      <div class="qr-info">
+        <strong id="qrAssetId">—</strong>
+        <span id="qrAssetName">—</span>
+      </div>
+      <div class="qr-url-note" id="qrUrlNote"></div>
+    </div>
+    <div class="modal-footer" style="width:100%">
+      <button class="btn ghost" onclick="printQR()">🖨 Print QR</button>
+      <button class="btn ghost" onclick="closeModal('qrModal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+
+// ═══════════════════════════════════════════════════════════════════════
+// SAFE LOCALSTORAGE
+// ═══════════════════════════════════════════════════════════════════════
+function lsGet(key, fallback) {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
+  catch(e) { console.warn('lsGet error', key, e); return fallback; }
+}
+function lsSet(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); }
+  catch(e) { console.warn('lsSet error', key, e); }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// NANOID — tiny collision-resistant ID generator (no dependency)
+// Used to give each category a stable UUID so renaming never breaks lookups
+// ═══════════════════════════════════════════════════════════════════════
+function nanoid(len = 8) {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  let id = '';
+  const arr = new Uint8Array(len);
+  crypto.getRandomValues(arr);
+  arr.forEach(b => id += chars[b % chars.length]);
+  return 'CAT-' + id;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// DEFAULT CATEGORIES — stored as {id, name} objects
+// Previously: plain strings — rename was fragile (indexOf on mutable names)
+// Now: stable IDs mean rename never corrupts lookup or filter state
+// ═══════════════════════════════════════════════════════════════════════
+const DEFAULT_CATS = [
+  'Batteries','Chainsaws','Chin Straps','Fiber Tarp Bags','Fire Shelters',
+  'Flagging','Fusees','Gloves','Headlamps','Helmets','Ice Chests',
+  'Medical Packs','Pants','Saw Chaps','Sleeping Bags','Tents',
+  'Tires','Tools','Yellow Nomex Shirts'
+].map(name => ({ id: nanoid(), name }));
+
+// ═══════════════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════════════
+const SK = 'fc_inventory_v3';
+const CK = 'fc_categories_v3';
+const AK = 'fc_audit_v3';
+const HK = 'fc_hosting_url';
+const GK = 'fc_gist_config';   // { gistId, token }
+
+// Migrate old string-based categories if they exist
+function loadCategories() {
+  const stored = lsGet(CK, null);
+  if (!stored) return DEFAULT_CATS;
+  if (stored.length > 0 && typeof stored[0] === 'string') {
+    const migrated = stored.map(name => ({ id: nanoid(), name }));
+    lsSet(CK, migrated);
+    return migrated;
+  }
+  return stored;
+}
+
+let categories   = loadCategories();
+let inventory    = lsGet(SK, null) || generateStarterData();
+let auditLog     = lsGet(AK, []);
+let hostingUrl   = lsGet(HK, '');
+let gistConfig   = lsGet(GK, { gistId: '', token: '' });
+let editingId    = null;
+let activeFilter = { type: 'status', value: 'all' };
+let qrInstance   = null;
+let _syncPending = false;
+let _syncTimer   = null;
+
+// ── LOCAL SAVE (always instant) ───────────────────────────────────────
+function saveLocal() {
+  lsSet(SK, inventory);
+  lsSet(CK, categories);
+  lsSet(AK, auditLog);
+}
+
+// ── GITHUB GIST SYNC ─────────────────────────────────────────────────
+// Debounced so rapid edits batch into one API call (1.5s after last change)
+function save() {
+  saveLocal();
+  if (gistConfig.gistId && gistConfig.token) {
+    clearTimeout(_syncTimer);
+    _syncTimer = setTimeout(pushToGist, 1500);
+    setSyncStatus('pending');
+  }
+}
+
+function setSyncStatus(state) {
+  // state: 'pending' | 'ok' | 'err' | 'idle'
+  const el = document.getElementById('syncStatus');
+  if (!el) return;
+  const map = {
+    pending: { text: '⏳ Syncing…', color: 'var(--yellow)' },
+    ok:      { text: '☁ Synced',   color: 'var(--green)'  },
+    err:     { text: '✗ Sync fail', color: 'var(--red)'   },
+    idle:    { text: '📦 Local only', color: 'var(--muted)'},
+  };
+  const s = map[state] || map.idle;
+  el.textContent  = s.text;
+  el.style.color  = s.color;
+}
+
+async function pushToGist() {
+  if (!gistConfig.gistId || !gistConfig.token) return;
+  const payload = {
+    inventory,
+    categories,
+    auditLog,
+    _savedAt: new Date().toISOString()
+  };
+  try {
+    const res = await fetch(`https://api.github.com/gists/${gistConfig.gistId}`, {
+      method: 'PATCH',
+      headers: {
+        'Authorization': `Bearer ${gistConfig.token}`,
+        'Content-Type': 'application/json',
+        'X-GitHub-Api-Version': '2022-11-28'
+      },
+      body: JSON.stringify({
+        files: {
+          'firecache_inventory.json': {
+            content: JSON.stringify(payload, null, 2)
+          }
+        }
+      })
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    setSyncStatus('ok');
+    setTimeout(() => setSyncStatus('ok'), 3000);
+  } catch(e) {
+    console.error('Gist push failed:', e);
+    setSyncStatus('err');
+    toast('Cloud sync failed — changes saved locally', true);
+  }
+}
+
+async function pullFromGist(silent = false) {
+  if (!gistConfig.gistId || !gistConfig.token) return false;
+  try {
+    const res = await fetch(`https://api.github.com/gists/${gistConfig.gistId}`, {
+      headers: {
+        'Authorization': `Bearer ${gistConfig.token}`,
+        'X-GitHub-Api-Version': '2022-11-28'
+      }
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const file = data.files && data.files['firecache_inventory.json'];
+    if (!file || !file.content) return false;
+    const parsed = JSON.parse(file.content);
+    if (parsed.inventory)   { inventory   = parsed.inventory;   lsSet(SK, inventory);   }
+    if (parsed.categories)  { categories  = parsed.categories;  lsSet(CK, categories);  }
+    if (parsed.auditLog)    { auditLog    = parsed.auditLog;     lsSet(AK, auditLog);    }
+    if (!silent) toast('✓ Pulled latest data from cloud');
+    setSyncStatus('ok');
+    return true;
+  } catch(e) {
+    console.error('Gist pull failed:', e);
+    if (!silent) toast('Could not reach cloud — using local data', true);
+    setSyncStatus('err');
+    return false;
+  }
+}
+
+async function saveGistConfig(gistId, token) {
+  gistConfig = { gistId: gistId.trim(), token: token.trim() };
+  lsSet(GK, gistConfig);
+  if (gistConfig.gistId && gistConfig.token) {
+    // Try to pull existing data first
+    const ok = await pullFromGist(true);
+    if (ok) {
+      renderTable();
+      renderCatFilterList();
+      toast('Connected to GitHub! Latest data loaded.');
+    } else {
+      // First time setup — push local data to the new gist
+      await pushToGist();
+      toast('Gist configured! Your data has been pushed to GitHub.');
+    }
+    setSyncStatus('ok');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// XSS ESCAPE — always escape user content before innerHTML injection
+// ═══════════════════════════════════════════════════════════════════════
+function esc(s) {
+  return String(s ?? '')
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// STARTER DATA
+// ═══════════════════════════════════════════════════════════════════════
+function generateStarterData() {
+  const items = [
+    {cat:'Tents',               name:'4 Person Tent',       size:'N/A', qty:5,   min:3 },
+    {cat:'Sleeping Bags',       name:'Sleeping Bag',         size:'M',   qty:10,  min:5 },
+    {cat:'Fusees',              name:'Fusee',                size:'N/A', qty:100, min:20},
+    {cat:'Fire Shelters',       name:'Fire Shelter',         size:'N/A', qty:10,  min:5 },
+    {cat:'Pants',               name:'Wildland Pants',       size:'M',   qty:8,   min:5 },
+    {cat:'Pants',               name:'Wildland Pants',       size:'3X',  qty:5,   min:3 },
+    {cat:'Gloves',              name:'Work Gloves',          size:'L',   qty:20,  min:10},
+    {cat:'Batteries',           name:'AA Batteries',         size:'N/A', qty:200, min:50},
+    {cat:'Medical Packs',       name:'Medical Pack',         size:'N/A', qty:6,   min:3 },
+    {cat:'Ice Chests',          name:'Ice Chest',            size:'N/A', qty:4,   min:2 },
+    {cat:'Helmets',             name:'Fire Helmet',          size:'M',   qty:15,  min:8 },
+    {cat:'Yellow Nomex Shirts', name:'Yellow Nomex Shirt',   size:'L',   qty:12,  min:6 },
+    {cat:'Chainsaws',           name:'Chainsaw',             size:'N/A', qty:4,   min:2 },
+    {cat:'Saw Chaps',           name:'Saw Chaps',            size:'M',   qty:6,   min:4 },
+    {cat:'Headlamps',           name:'Headlamp',             size:'N/A', qty:20,  min:10},
+  ];
+  return items.map((item, i) => ({
+    id:        item.cat.replace(/\s+/g,'').substring(0,4).toUpperCase() + '-' + String(i+1).padStart(3,'0'),
+    category:  item.cat,
+    name:      item.name,
+    size:      item.size,
+    qty:       item.qty,
+    minStock:  item.min,
+    location:  'Warehouse',
+    status:    'Available',
+    condition: 'Good',
+    assigned:  '',
+    vehicle:   '',
+    notes:     '',
+    updated:   new Date().toISOString()
+  }));
+}
+
+// Helper: get category name by id
+function catName(id) {
+  const c = categories.find(c => c.id === id);
+  return c ? c.name : id;
+}
+// Helper: get category object by name
+function catByName(name) {
+  return categories.find(c => c.name === name);
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// VIEW SWITCHING
+// ═══════════════════════════════════════════════════════════════════════
+function switchView(name, btn) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('header nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('view-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'dashboard') renderDashboard();
+  if (name === 'audit')     renderAudit();
+  if (name === 'qrinfo')    renderQrInfo();
+  if (name === 'githubsetup') renderGithubSetup();
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// SIDEBAR CATEGORY FILTER — fully dynamic, never hardcoded in HTML
+// FIX: Was hardcoded in HTML — new/renamed categories never appeared.
+// FIX: Active state now scoped to data-group so cross-section clobbering
+//      is impossible.
+// FIX: Category names with special chars broke onclick="" strings.
+//      Now uses addEventListener only — zero string-eval event binding.
+// ═══════════════════════════════════════════════════════════════════════
+function renderCatFilterList() {
+  const container = document.getElementById('catFilterList');
+  container.innerHTML = '';
+
+  // "All" button
+  const allRow = document.createElement('div');
+  allRow.className = 'cat-row';
+  const allBtn = document.createElement('button');
+  allBtn.className = 'sb-btn';
+  allBtn.dataset.group = 'cat';
+  if (activeFilter.type === 'category' && activeFilter.value === 'all') allBtn.classList.add('active');
+  const allLabel = document.createElement('span'); allLabel.className = 'sb-label'; allLabel.textContent = 'All Categories';
+  allBtn.appendChild(allLabel);
+  allBtn.addEventListener('click', function() { setFilter('category','all',this); });
+  allRow.appendChild(allBtn);
+  container.appendChild(allRow);
+
+  // One row per category (sorted by name)
+  [...categories].sort((a,b) => a.name.localeCompare(b.name)).forEach(cat => {
+    const cnt     = inventory.filter(i => i.category === cat.name).length;
+    const isActive = activeFilter.type === 'category' && activeFilter.value === cat.id;
+
+    const row = document.createElement('div');
+    row.className = 'cat-row';
+
+    const btn = document.createElement('button');
+    btn.className = 'sb-btn cat-filter-btn' + (isActive ? ' active' : '');
+    btn.dataset.group = 'cat';
+    btn.title = `${cat.name} [${cat.id}]`;
+
+    const lbl = document.createElement('span'); lbl.className = 'sb-label'; lbl.textContent = cat.name;
+    const bdg = document.createElement('span'); bdg.className = 'badge'; bdg.textContent = cnt;
+    btn.appendChild(lbl); btn.appendChild(bdg);
+    btn.addEventListener('click', function() { setFilter('category', cat.id, this); });
+
+    const acts = document.createElement('div'); acts.className = 'cat-acts';
+
+    const editBtn = document.createElement('button');
+    editBtn.className = 'cat-ic e'; editBtn.title = 'Rename'; editBtn.textContent = '✏';
+    editBtn.addEventListener('click', e => { e.stopPropagation(); openRenameModal(cat.id); });
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'cat-ic d'; delBtn.title = 'Delete'; delBtn.textContent = '🗑';
+    delBtn.addEventListener('click', e => { e.stopPropagation(); deleteCategory(cat.id); });
+
+    acts.appendChild(editBtn); acts.appendChild(delBtn);
+    row.appendChild(btn); row.appendChild(acts);
+    container.appendChild(row);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// REBUILD CATEGORY <SELECT> — driven from categories array, never hardcoded
+// ═══════════════════════════════════════════════════════════════════════
+function rebuildCategorySelect(selectedName) {
+  const sel = document.getElementById('f-category');
+  sel.innerHTML = '';
+  const ph = document.createElement('option');
+  ph.value = ''; ph.textContent = 'Select category…';
+  sel.appendChild(ph);
+  [...categories].sort((a,b) => a.name.localeCompare(b.name)).forEach(cat => {
+    const opt = document.createElement('option');
+    opt.value = cat.name;
+    opt.textContent = cat.name;
+    if (cat.name === selectedName) opt.selected = true;
+    sel.appendChild(opt);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// FILTERS — scoped to data-group to prevent cross-section active clobbering
+// FIX: category filter now stores category.id in activeFilter.value,
+//      not the name — so renaming a category doesn't break the active filter.
+// ═══════════════════════════════════════════════════════════════════════
+function setFilter(type, value, btn) {
+  activeFilter = { type, value };
+  const group = btn.dataset.group;
+  document.querySelectorAll(`.sb-btn[data-group="${group}"]`).forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  // Set title
+  let title = 'All Assets';
+  if (value === 'yes') title = 'Low Stock Items';
+  else if (type === 'category' && value !== 'all') {
+    const c = categories.find(c => c.id === value);
+    title = c ? c.name : value;
+  } else if (type === 'status' && value !== 'all') title = value;
+  document.getElementById('table-title').textContent = title;
+  renderTable();
+}
+
+function getFilteredData() {
+  const q = document.getElementById('globalSearch').value.toLowerCase().trim();
+  return inventory.filter(item => {
+    if (q) {
+      const hay = [item.id, item.name, item.category, item.location,
+                   item.assigned, item.vehicle, item.notes]
+                  .map(v => String(v ?? '')).join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    const {type, value} = activeFilter;
+    if (value === 'all')     return true;
+    if (type === 'status')   return item.status === value;
+    if (type === 'category') {
+      // Filter by category ID — works even after rename
+      const cat = categories.find(c => c.id === value);
+      return cat ? item.category === cat.name : false;
+    }
+    if (type === 'lowstock') return item.qty < item.minStock;
+    return true;
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// RENDER TABLE
+// FIX: All event binding via addEventListener + data-id (no onclick strings)
+// FIX: All user data escaped via esc() before innerHTML
+// FIX: renderCatFilterList() moved OUT of renderTable() — it was causing
+//      a double render + active-state reset on every keypress
+// ═══════════════════════════════════════════════════════════════════════
+function renderTable() {
+  updateStats();
+  // Only re-render category list if it's empty (first load) or explicitly called
+  if (!document.getElementById('catFilterList').hasChildNodes()) renderCatFilterList();
+  const data  = getFilteredData();
+  const tbody = document.getElementById('tableBody');
+
+  if (!data.length) {
+    tbody.innerHTML = `<tr><td colspan="14" class="empty">No assets match this filter.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = data.map(item => {
+    const low    = item.qty < item.minStock;
+    const sClass = item.status.toLowerCase().replace(/\s+/g,'-');
+    const cClass = item.condition.toLowerCase();
+    const date   = item.updated ? new Date(item.updated).toLocaleDateString() : '—';
+    return `<tr data-id="${esc(item.id)}">
+      <td class="mono">${esc(item.id)}</td>
+      <td>${esc(item.category)}</td>
+      <td>${esc(item.name)}</td>
+      <td class="mono">${esc(item.size)}</td>
+      <td class="mono ${low?'low-warn':''}">${item.qty}</td>
+      <td class="mono">${item.minStock}</td>
+      <td>${esc(item.location)}</td>
+      <td><span class="pill ${sClass}">${esc(item.status)}</span></td>
+      <td><span class="pill ${cClass}">${esc(item.condition)}</span></td>
+      <td>${esc(item.assigned||'—')}</td>
+      <td>${esc(item.vehicle||'—')}</td>
+      <td>${esc(item.notes||'—')}</td>
+      <td class="mono" style="font-size:11px">${date}</td>
+      <td class="row-acts" style="white-space:nowrap">
+        <button class="btn ghost sm qr-btn">QR</button>
+        <button class="btn danger sm del-btn" style="margin-left:3px">✕</button>
+      </td>
+    </tr>`;
+  }).join('');
+
+  tbody.querySelectorAll('tr[data-id]').forEach(row => {
+    const id = row.dataset.id;
+    row.addEventListener('click', e => {
+      if (e.target.closest('.row-acts')) return;
+      openEditModal(id);
+    });
+    row.querySelector('.qr-btn').addEventListener('click', e => { e.stopPropagation(); showQR(id); });
+    row.querySelector('.del-btn').addEventListener('click', e => { e.stopPropagation(); deleteAsset(id); });
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// STATS
+// ═══════════════════════════════════════════════════════════════════════
+function updateStats() {
+  const avail = inventory.filter(i => i.status === 'Available').length;
+  const inuse = inventory.filter(i => ['In Use','Checked Out'].includes(i.status)).length;
+  const low   = inventory.filter(i => i.qty < i.minStock).length;
+  const setT  = (id, v) => document.getElementById(id).textContent = v;
+
+  setT('stat-total', inventory.length); setT('stat-available', avail);
+  setT('stat-inuse', inuse);            setT('stat-lowstock', low);
+  setT('badge-all', inventory.length);  setT('badge-available', avail);
+  setT('badge-inuse',    inventory.filter(i=>i.status==='In Use').length);
+  setT('badge-checkout', inventory.filter(i=>i.status==='Checked Out').length);
+  setT('badge-damaged',  inventory.filter(i=>i.status==='Damaged').length);
+  setT('badge-retired',  inventory.filter(i=>i.status==='Retired').length);
+  setT('badge-lost',     inventory.filter(i=>i.status==='Lost').length);
+  setT('badge-lowstock', low);
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// DASHBOARD
+// ═══════════════════════════════════════════════════════════════════════
+function renderDashboard() {
+  const avail = inventory.filter(i=>i.status==='Available').length;
+  const inuse = inventory.filter(i=>['In Use','Checked Out'].includes(i.status)).length;
+  const low   = inventory.filter(i=>i.qty<i.minStock).length;
+
+  ['d-total','d-available','d-inuse','d-lowstock'].forEach((id, i) => {
+    document.getElementById(id).textContent = [inventory.length,avail,inuse,low][i];
+  });
+
+  // Category breakdown — show ID column
+  const cats = [...categories].sort((a,b)=>a.name.localeCompare(b.name));
+  document.getElementById('dashBody').innerHTML = cats.length
+    ? cats.map(cat => {
+        const its = inventory.filter(i=>i.category===cat.name);
+        const av  = its.filter(i=>i.status==='Available').length;
+        const us  = its.filter(i=>['In Use','Checked Out'].includes(i.status)).length;
+        const dm  = its.filter(i=>i.status==='Damaged').length;
+        const ls  = its.filter(i=>i.qty<i.minStock).length;
+        return `<tr>
+          <td class="mono" style="font-size:10px;color:var(--muted)">${esc(cat.id)}</td>
+          <td>${esc(cat.name)}</td>
+          <td class="mono">${its.length}</td>
+          <td class="mono" style="color:var(--green)">${av}</td>
+          <td class="mono" style="color:var(--yellow)">${us}</td>
+          <td class="mono" style="color:var(--red)">${dm}</td>
+          <td class="mono ${ls>0?'low-warn':''}">${ls>0?'⚠ '+ls:'—'}</td>
+        </tr>`;
+      }).join('')
+    : `<tr><td colspan="7" class="empty">No categories defined.</td></tr>`;
+
+  const lowItems = inventory.filter(i=>i.qty<i.minStock);
+  document.getElementById('lowStockBody').innerHTML = lowItems.length
+    ? lowItems.map(i=>`<tr>
+        <td class="mono">${esc(i.id)}</td><td>${esc(i.name)}</td>
+        <td>${esc(i.category)}</td>
+        <td class="mono low-warn">${i.qty}</td><td class="mono">${i.minStock}</td>
+        <td class="mono" style="color:var(--red)">-${i.minStock-i.qty}</td>
+        <td>${esc(i.location)}</td></tr>`).join('')
+    : `<tr><td colspan="7" class="empty">✅ All items above minimum stock.</td></tr>`;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// AUDIT LOG
+// ═══════════════════════════════════════════════════════════════════════
+function renderAudit() {
+  const el = document.getElementById('auditLog');
+  el.innerHTML = auditLog.length
+    ? [...auditLog].reverse().map(e=>`
+        <div class="audit-entry">
+          <div class="audit-time">${new Date(e.ts).toLocaleString()}</div>
+          <div class="audit-body">
+            <span class="aa">${esc(e.id)}</span> —
+            <span class="af">${esc(e.field)}</span>
+            ${e.old!==''?`changed from <span class="ao">${esc(String(e.old))}</span>`:'set'} to
+            <span class="an">${esc(String(e.newVal))}</span>
+          </div>
+        </div>`).join('')
+    : '<div class="empty">No audit entries yet.</div>';
+}
+
+function addAudit(id, field, oldVal, newVal) {
+  auditLog.push({ ts: new Date().toISOString(), id, field, old: oldVal??'', newVal: newVal??'' });
+}
+
+function clearAudit() {
+  if (!confirm('Clear entire audit log?')) return;
+  auditLog = []; save(); renderAudit(); toast('Audit log cleared');
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// ADD / EDIT ASSET
+// ═══════════════════════════════════════════════════════════════════════
+function openAddModal() {
+  editingId = null;
+  document.getElementById('modalTitle').textContent = 'Add Asset';
+  clearForm();
+  rebuildCategorySelect('');
+  // ID field: start blank so user picks category first for smart suggestion
+  document.getElementById('f-id').value       = '';
+  document.getElementById('f-id').disabled    = false;
+  document.getElementById('f-id').placeholder = 'Pick a category first…';
+  // Wire category change → auto-suggest ID (removed on close via clearForm)
+  document.getElementById('f-category').addEventListener('change', _suggestAssetId);
+  document.getElementById('assetModal').classList.add('open');
+  setTimeout(() => document.getElementById('f-category').focus(), 80);
+}
+
+// Generate a category-prefixed ID that doesn't already exist in inventory.
+// e.g. "Sleeping Bags" → SLEE-001, SLEE-002, etc.
+function _suggestAssetId() {
+  const catName = document.getElementById('f-category').value;
+  if (!catName) return;
+  const prefix = catName.replace(/\s+/g,'').substring(0,4).toUpperCase();
+  // Find highest existing number for this prefix
+  const existing = inventory
+    .map(i => i.id)
+    .filter(id => id.startsWith(prefix + '-'))
+    .map(id => parseInt(id.replace(prefix + '-',''), 10))
+    .filter(n => !isNaN(n));
+  const next = existing.length ? Math.max(...existing) + 1 : 1;
+  const suggested = `${prefix}-${String(next).padStart(3,'0')}`;
+  const field = document.getElementById('f-id');
+  // Only auto-fill if the field is still empty or was previously auto-filled
+  if (!field.value || field.dataset.autoFilled === 'true') {
+    field.value = suggested;
+    field.dataset.autoFilled = 'true';
+  }
+  field.placeholder = `e.g. ${suggested}`;
+}
+
+// Called on manual keypress to mark the ID as user-edited (stop auto-fill)
+function _onIdInput() {
+  document.getElementById('f-id').dataset.autoFilled = 'false';
+}
+
+function openEditModal(id) {
+  const item = inventory.find(i => i.id === id);
+  if (!item) return;
+  editingId = id;
+
+  document.getElementById('modalTitle').textContent = `Edit Asset`;
+
+  rebuildCategorySelect(item.category);
+
+  // ── Asset ID field: EDITABLE in edit mode ──────────────────────────
+  // Previous code locked this with disabled=true. Now it's fully editable.
+  // Changing it renames the asset ID — saveAsset() handles collision check
+  // and audit cascade.
+  const idField = document.getElementById('f-id');
+  idField.value       = item.id;
+  idField.disabled    = false;
+  idField.placeholder = 'Asset ID';
+  idField.dataset.autoFilled = 'false';
+  idField.removeEventListener('input', _onIdInput); // prevent dupe listeners
+  idField.addEventListener('input', _onIdInput);
+
+  const set = (fid, val) => { document.getElementById(fid).value = val ?? ''; };
+  set('f-name',     item.name);
+  set('f-size',     item.size);
+  set('f-qty',      item.qty);
+  set('f-min',      item.minStock);
+  set('f-location', item.location);
+  set('f-status',   item.status);
+  set('f-condition',item.condition);
+  set('f-assigned', item.assigned);
+  set('f-vehicle',  item.vehicle);
+  set('f-notes',    item.notes);
+
+  // Show the current ID as a reference hint beneath the field
+  const hint = document.getElementById('f-id-hint');
+  if (hint) hint.textContent = `Current ID: ${item.id}  —  change to rename this asset`;
+
+  document.getElementById('assetModal').classList.add('open');
+  setTimeout(() => document.getElementById('f-name').focus(), 80);
+}
+
+function clearForm() {
+  const idField = document.getElementById('f-id');
+  idField.value             = '';
+  idField.disabled          = false;
+  idField.placeholder       = 'e.g. TENT-001';
+  idField.dataset.autoFilled = 'false';
+  // Remove any previously attached listeners to avoid ghost events
+  idField.removeEventListener('input', _onIdInput);
+  document.getElementById('f-category').removeEventListener('change', _suggestAssetId);
+
+  ['f-name','f-location','f-assigned','f-vehicle','f-notes'].forEach(fid =>
+    document.getElementById(fid).value = '');
+  document.getElementById('f-size').value      = 'N/A';
+  document.getElementById('f-qty').value       = 1;
+  document.getElementById('f-min').value       = 5;
+  document.getElementById('f-status').value    = 'Available';
+  document.getElementById('f-condition').value = 'Good';
+  const hint = document.getElementById('f-id-hint');
+  if (hint) hint.textContent = '';
+}
+
+function saveAsset() {
+  const newId    = document.getElementById('f-id').value.trim().toUpperCase().replace(/\s+/g,'-');
+  const category = document.getElementById('f-category').value;
+  const name     = document.getElementById('f-name').value.trim();
+
+  // ── Validation ────────────────────────────────────────────────────
+  if (!newId)    { toast('Asset ID is required', true); return; }
+  if (!/^[A-Z0-9][A-Z0-9\-_]{0,29}$/.test(newId)) {
+    toast('ID may only contain letters, numbers, hyphens, underscores (max 30 chars)', true);
+    return;
+  }
+  if (!category) { toast('Category is required', true); return; }
+  if (!name)     { toast('Item Name is required', true); return; }
+
+  const newData = {
+    id:        newId,
+    category,
+    name,
+    size:      document.getElementById('f-size').value,
+    qty:       Math.max(0, parseInt(document.getElementById('f-qty').value)  || 0),
+    minStock:  Math.max(0, parseInt(document.getElementById('f-min').value)  || 0),
+    location:  document.getElementById('f-location').value.trim(),
+    status:    document.getElementById('f-status').value,
+    condition: document.getElementById('f-condition').value,
+    assigned:  document.getElementById('f-assigned').value.trim(),
+    vehicle:   document.getElementById('f-vehicle').value.trim(),
+    notes:     document.getElementById('f-notes').value.trim(),
+    updated:   new Date().toISOString()
+  };
+
+  if (editingId) {
+    // ── EDIT PATH ────────────────────────────────────────────────────
+    const idx = inventory.findIndex(i => i.id === editingId);
+    if (idx === -1) { toast('Asset no longer exists', true); return; }
+    const old = inventory[idx];
+
+    // Guard: if ID changed, check the new ID isn't already taken by ANOTHER asset
+    if (newId !== editingId) {
+      const collision = inventory.find((i, n) => i.id === newId && n !== idx);
+      if (collision) {
+        toast(`ID "${newId}" is already used by "${collision.name}" — choose a different ID`, true);
+        return;
+      }
+      // Audit the ID rename explicitly so log stays coherent
+      addAudit(editingId, 'id', editingId, newId);
+    }
+
+    // Audit every other changed field (excluding 'updated' and 'id' which is already logged)
+    Object.keys(newData).forEach(k => {
+      if (k === 'updated' || k === 'id') return;
+      if (String(old[k]) !== String(newData[k])) {
+        addAudit(editingId, k, old[k], newData[k]);
+      }
+    });
+
+    inventory[idx] = newData;
+    toast(`${editingId}${newId !== editingId ? ` → ${newId}` : ''} saved`);
+
+  } else {
+    // ── ADD PATH ──────────────────────────────────────────────────────
+    if (inventory.find(i => i.id === newId)) {
+      toast(`ID "${newId}" already exists — choose a unique ID`, true);
+      return;
+    }
+    inventory.push(newData);
+    addAudit(newId, 'created', '', `New asset added to ${category}`);
+    toast(`${newId} added`);
+  }
+
+  save();
+  renderTable();
+  renderCatFilterList();
+  closeModal('assetModal');
+}
+
+function deleteAsset(id) {
+  if (!confirm(`Delete asset ${id}? Cannot be undone.`)) return;
+  inventory = inventory.filter(i => i.id !== id);
+  addAudit(id, 'deleted', id, 'Removed');
+  save(); renderTable(); renderCatFilterList();
+  toast(`${id} deleted`);
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// CATEGORY MANAGEMENT
+// Categories are now {id: 'CAT-XXXXXXXX', name: 'Tents'} objects.
+// Rename works by ID → name update → cascade to assets by old name.
+// Delete works by ID — can't be tricked by name collisions.
+// ═══════════════════════════════════════════════════════════════════════
+function openCatModal() {
+  renderCatModalList();
+  document.getElementById('newCatInput').value = '';
+  document.getElementById('catModal').classList.add('open');
+}
+
+function renderCatModalList() {
+  const list = document.getElementById('catList');
+  list.innerHTML = '';
+  if (!categories.length) {
+    list.innerHTML = '<div class="empty">No categories yet.</div>';
+    return;
+  }
+  [...categories].sort((a,b)=>a.name.localeCompare(b.name)).forEach(cat => {
+    const cnt = inventory.filter(i => i.category === cat.name).length;
+    const row = document.createElement('div');
+    row.className = 'cat-item-modal';
+
+    // ID badge
+    const idBadge = document.createElement('span');
+    idBadge.className = 'cat-id-badge';
+    idBadge.textContent = cat.id.replace('CAT-','');
+    idBadge.title = cat.id;
+
+    // Name
+    const nameEl = document.createElement('span');
+    nameEl.className = 'cat-name-text';
+    nameEl.textContent = cat.name;
+
+    // Asset count
+    const cntEl = document.createElement('span');
+    cntEl.className = 'cat-cnt';
+    cntEl.textContent = `${cnt} asset${cnt!==1?'s':''}`;
+
+    // Rename button
+    const renBtn = document.createElement('button');
+    renBtn.className = 'btn ghost sm';
+    renBtn.textContent = '✏ Rename';
+    renBtn.addEventListener('click', () => {
+      // FIX: Don't close catModal first — just open renameModal on top.
+      // Closing then opening caused a z-index flash and lost context.
+      openRenameModal(cat.id);
+    });
+
+    // Delete button
+    const delBtn = document.createElement('button');
+    delBtn.className = 'btn danger sm';
+    delBtn.textContent = '🗑';
+    delBtn.addEventListener('click', () => deleteCategory(cat.id));
+
+    row.appendChild(idBadge); row.appendChild(nameEl); row.appendChild(cntEl);
+    row.appendChild(renBtn);  row.appendChild(delBtn);
+    list.appendChild(row);
+  });
+}
+
+function addCategory() {
+  const input = document.getElementById('newCatInput');
+  const name  = input.value.trim();
+  if (!name) { toast('Enter a category name', true); return; }
+  // Case-insensitive duplicate check
+  if (categories.some(c => c.name.toLowerCase() === name.toLowerCase())) {
+    toast(`"${name}" already exists`, true); return;
+  }
+  categories.push({ id: nanoid(), name });
+  categories.sort((a,b) => a.name.localeCompare(b.name));
+  save(); input.value = '';
+  renderCatModalList(); renderCatFilterList(); renderTable();
+  toast(`"${name}" added`);
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// RENAME CATEGORY
+// FIX 1: Duplicate check was checking ALL categories including oldName itself.
+//        e.g. renaming "Tents" → "Tents2" would be blocked because "Tents"
+//        matched the old entry. Fixed by excluding the category being renamed.
+// FIX 2: Lookup is now by stable ID not by name.
+// FIX 3: Cascade update to assets uses oldName (captured before mutation).
+// ═══════════════════════════════════════════════════════════════════════
+function openRenameModal(catId) {
+  const cat = categories.find(c => c.id === catId);
+  if (!cat) return;
+  document.getElementById('rename-catid').value = cat.id;
+  document.getElementById('rename-old').value   = cat.name;
+  document.getElementById('rename-new').value   = cat.name;
+  document.getElementById('renameModal').classList.add('open');
+  setTimeout(() => {
+    const inp = document.getElementById('rename-new');
+    inp.focus(); inp.select();
+  }, 80);
+}
+
+function confirmRename() {
+  const catId   = document.getElementById('rename-catid').value;
+  const oldName = document.getElementById('rename-old').value;
+  const newName = document.getElementById('rename-new').value.trim();
+
+  if (!newName) { toast('New name cannot be empty', true); return; }
+  if (newName === oldName) { closeModal('renameModal'); return; }
+
+  // FIX: Exclude the category being renamed from the duplicate check.
+  // Previously: categories.some(c => c.name.toLowerCase() === newName.toLowerCase())
+  // That returned true for the category itself, blocking ANY rename.
+  const isDuplicate = categories.some(c => c.id !== catId && c.name.toLowerCase() === newName.toLowerCase());
+  if (isDuplicate) { toast(`"${newName}" already exists`, true); return; }
+
+  // Find by stable ID — not by name (rename-safe)
+  const cat = categories.find(c => c.id === catId);
+  if (!cat) { toast('Category not found', true); return; }
+
+  // Mutate the name on the category object
+  cat.name = newName;
+
+  // Cascade to all assets — capture oldName before mutation for correct matching
+  let count = 0;
+  inventory.forEach(item => {
+    if (item.category === oldName) {
+      addAudit(item.id, 'category', oldName, newName);
+      item.category = newName;
+      item.updated  = new Date().toISOString();
+      count++;
+    }
+  });
+
+  save();
+  closeModal('renameModal');
+  renderCatModalList();   // refresh cat manager if still open
+  renderCatFilterList();  // refresh sidebar
+  renderTable();
+  toast(`"${oldName}" → "${newName}" (${count} asset${count!==1?'s':''} updated)`);
+}
+
+function deleteCategory(catId) {
+  const cat   = categories.find(c => c.id === catId);
+  if (!cat) return;
+  const count = inventory.filter(i => i.category === cat.name).length;
+  if (count > 0) {
+    toast(`Cannot delete "${cat.name}" — ${count} asset${count!==1?'s':''} still assigned. Reassign first.`, true);
+    return;
+  }
+  if (!confirm(`Delete category "${cat.name}" [${cat.id}]? Cannot be undone.`)) return;
+  categories = categories.filter(c => c.id !== catId);
+  save();
+  renderCatModalList(); renderCatFilterList(); renderTable();
+  toast(`"${cat.name}" deleted`);
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// QR CODE
+// Architecture decision explained:
+//
+// MODE A — OFFLINE (no hosting URL set):
+//   QR encodes a self-contained JSON blob. Works with any QR scanner,
+//   no internet needed. Data is a snapshot — doesn't reflect later edits.
+//
+// MODE B — HOSTED URL (GitHub Pages, Netlify, etc.):
+//   QR encodes: https://yoursite.com/?id=TENT-001
+//   Scanning opens the live app, which reads the ?id param and highlights
+//   that asset in real time. Data is always current.
+//   The app already handles ?id= on load (see INIT section below).
+//
+// FIX: qrInstance.clear() called before every new QR to prevent canvas stacking.
+// FIX: Both <canvas> and <img> checked for printQR (lib behavior differs by browser).
+// ═══════════════════════════════════════════════════════════════════════
+function showQR(id) {
+  const item = inventory.find(i => i.id === id);
+  if (!item) return;
+
+  document.getElementById('qrAssetId').textContent   = item.id;
+  document.getElementById('qrAssetName').textContent = `${item.name} — ${item.category}`;
+
+  const box  = document.getElementById('qrBox');
+  const note = document.getElementById('qrUrlNote');
+
+  // Destroy previous QR cleanly
+  if (qrInstance) { try { qrInstance.clear(); } catch(e) {} qrInstance = null; }
+  box.innerHTML = '';
+
+  if (typeof QRCode === 'undefined') {
+    box.innerHTML = '<div style="color:#f85149;font-size:11px;padding:12px;text-align:center">QR library unavailable.<br>Check internet connection.</div>';
+    document.getElementById('qrModal').classList.add('open');
+    return;
+  }
+
+  // Determine QR content based on hosting config
+  let qrContent, noteHtml;
+  const base = hostingUrl.trim().replace(/\/$/, '');
+
+  if (base) {
+    // MODE B: URL-based QR
+    qrContent = `${base}/?id=${encodeURIComponent(item.id)}`;
+    noteHtml  = `🔗 Links to live record:<br><a href="${esc(qrContent)}" target="_blank" style="word-break:break-all">${esc(qrContent)}</a>`;
+  } else {
+    // MODE A: Self-contained JSON payload
+    qrContent = JSON.stringify({ id: item.id, name: item.name, category: item.category, location: item.location, status: item.status });
+    noteHtml  = `📦 Offline mode — encodes asset data directly.<br>Set a hosting URL in <strong>QR Setup</strong> tab for live links.`;
+  }
+
+  qrInstance = new QRCode(box, {
+    text:         qrContent,
+    width:        180, height: 180,
+    colorDark:    '#000000', colorLight: '#ffffff',
+    correctLevel: QRCode.CorrectLevel.M
+  });
+
+  note.innerHTML = noteHtml;
+  document.getElementById('qrModal').classList.add('open');
+}
+
+function printQR() {
+  const id   = document.getElementById('qrAssetId').textContent;
+  const name = document.getElementById('qrAssetName').textContent;
+  const canvas = document.querySelector('#qrBox canvas');
+  const img    = document.querySelector('#qrBox img');
+  const src    = canvas ? canvas.toDataURL('image/png') : (img ? img.src : null);
+  if (!src) { toast('QR not ready — try again', true); return; }
+  const win = window.open('','_blank');
+  if (!win) { toast('Pop-up blocked — allow pop-ups for this page', true); return; }
+  win.document.write(`<!DOCTYPE html><html><head><title>QR ${esc(id)}</title>
+  <style>body{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  height:100vh;font-family:monospace;gap:12px;margin:0;}
+  img{width:200px;height:200px;image-rendering:pixelated;}
+  h2{font-size:16px;margin:0;}p{color:#555;font-size:12px;margin:0;}</style>
+  </head><body><img src="${src}"/><h2>${esc(id)}</h2><p>${esc(name)}</p>
+  <script>window.onload=function(){window.print();}<\/script></body></html>`);
+  win.document.close();
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// QR SETUP / HOSTING URL
+// ═══════════════════════════════════════════════════════════════════════
+function renderQrInfo() {
+  const inp = document.getElementById('hostingUrl');
+  if (inp) inp.value = hostingUrl;
+}
+
+function saveHostingUrl(val) {
+  hostingUrl = val.trim();
+  lsSet(HK, hostingUrl);
+}
+
+function testHostingUrl() {
+  const base = hostingUrl.trim().replace(/\/$/, '');
+  if (!base) { toast('Enter a URL first', true); return; }
+  const testUrl = `${base}/?id=TEST-001`;
+  window.open(testUrl, '_blank');
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// CSV EXPORT — UTF-8 BOM for Excel compatibility
+// ═══════════════════════════════════════════════════════════════════════
+function exportCSV() {
+  const headers = ['Asset ID','Category','Item Name','Size','Qty','Min Stock',
+                   'Location','Status','Condition','Assigned To','Vehicle/UTV','Notes','Last Updated'];
+  const rows = inventory.map(i =>
+    [i.id,i.category,i.name,i.size,i.qty,i.minStock,
+     i.location,i.status,i.condition,i.assigned,i.vehicle,i.notes,
+     i.updated ? new Date(i.updated).toLocaleString() : '']
+    .map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(','));
+
+  const csv  = [headers.join(','), ...rows].join('\r\n');
+  const blob = new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8'});
+  const url  = URL.createObjectURL(blob);
+  const a    = Object.assign(document.createElement('a'), {href:url, download:`inventory_${new Date().toISOString().slice(0,10)}.csv`});
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast('CSV exported');
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// MODAL HELPERS
+// ═══════════════════════════════════════════════════════════════════════
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+  if (id === 'assetModal') {
+    clearForm();   // reset all field values, placeholders, and detach listeners
+    editingId = null;
+  }
+}
+
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => { if (e.target === overlay) closeModal(overlay.id); });
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const open = [...document.querySelectorAll('.modal-overlay.open')];
+  if (open.length) closeModal(open[open.length-1].id);
+});
+
+// ═══════════════════════════════════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════════════════════════════════
+let toastTimer = null;
+function toast(msg, isErr = false) {
+  const el = document.getElementById('toast');
+  clearTimeout(toastTimer);
+  el.textContent = (isErr ? '✗ ' : '✓ ') + msg;
+  el.className   = isErr ? 'err show' : 'show';
+  toastTimer     = setTimeout(() => { el.className = isErr ? 'err' : ''; }, 3500);
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// GITHUB GIST SETUP UI
+// ═══════════════════════════════════════════════════════════════════════
+function renderGithubSetup() {
+  const tokenEl = document.getElementById('ghToken');
+  const gistEl  = document.getElementById('ghGistId');
+  if (tokenEl) tokenEl.value = gistConfig.token || '';
+  if (gistEl)  gistEl.value  = gistConfig.gistId || '';
+  updateGhStatus();
+}
+
+function updateGhStatus() {
+  const el = document.getElementById('ghStatus');
+  if (!el) return;
+  if (gistConfig.gistId && gistConfig.token) {
+    el.textContent = `✓ Connected — Gist: ${gistConfig.gistId.substring(0,12)}…`;
+    el.style.color = 'var(--green)';
+  } else {
+    el.textContent = 'Not connected — fill in token and Gist ID above';
+    el.style.color = 'var(--muted)';
+  }
+}
+
+async function connectGist() {
+  const token  = document.getElementById('ghToken').value.trim();
+  const gistId = document.getElementById('ghGistId').value.trim();
+  if (!token)  { toast('Paste your GitHub token', true); return; }
+  if (!gistId) { toast('Paste your Gist ID', true); return; }
+  const el = document.getElementById('ghStatus');
+  if (el) { el.textContent = 'Connecting…'; el.style.color = 'var(--yellow)'; }
+  await saveGistConfig(gistId, token);
+  updateGhStatus();
+  setSyncStatus('ok');
+}
+
+function disconnectGist() {
+  if (!confirm('Disconnect cloud sync? Your local data stays intact.')) return;
+  gistConfig = { gistId: '', token: '' };
+  lsSet(GK, gistConfig);
+  const tokenEl = document.getElementById('ghToken');
+  const gistEl  = document.getElementById('ghGistId');
+  if (tokenEl) tokenEl.value = '';
+  if (gistEl)  gistEl.value  = '';
+  updateGhStatus();
+  setSyncStatus('idle');
+  toast('Disconnected from GitHub. Data saved locally.');
+}
+
+
+// If the URL contains ?id=TENT-001, auto-open that asset on load.
+// This is what makes hosted QR codes work as live record lookups.
+// ═══════════════════════════════════════════════════════════════════════
+(async function init() {
+  // Restore hosting URL input
+  const huInp = document.getElementById('hostingUrl');
+  if (huInp) huInp.value = hostingUrl;
+
+  // Set initial sync status
+  if (gistConfig.gistId && gistConfig.token) {
+    setSyncStatus('pending');
+    // Pull latest from Gist before first render
+    const ok = await pullFromGist(true);
+    if (ok) {
+      renderTable();
+      renderCatFilterList();
+      setSyncStatus('ok');
+    } else {
+      renderTable();
+      setSyncStatus('err');
+    }
+  } else {
+    setSyncStatus('idle');
+    renderTable();
+  }
+
+  // Handle QR deep-link
+  const params = new URLSearchParams(window.location.search);
+  const deepId = params.get('id');
+  if (deepId) {
+    const item = inventory.find(i => i.id === deepId);
+    if (item) {
+      setTimeout(() => {
+        openEditModal(deepId);
+        toast(`Opened asset ${deepId} from QR scan`);
+      }, 300);
+      return;
+    } else {
+      toast(`Asset "${deepId}" not found — may have been deleted`, true);
+    }
+  }
+})();
+</script>
+</body>
+</html>
